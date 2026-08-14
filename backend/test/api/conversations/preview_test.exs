@@ -51,6 +51,10 @@ defmodule Api.Conversations.PreviewTest do
       refute String.ends_with?(stem, " ")
     end
 
+    test "previews a message that carries only an image as nothing" do
+      assert Preview.truncate(nil) == nil
+    end
+
     test "counts characters and not bytes" do
       body = String.duplicate("áé ", 60) |> String.trim()
       result = Preview.truncate(body)
