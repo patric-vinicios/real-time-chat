@@ -32,20 +32,27 @@ export function useInboxRouteState() {
     },
   )
 
-  watch(inboxSearchQuery, (value) => updateQuery('q', value.trim() ? value : undefined))
-  watch(selectedConversationId, (value) => updateQuery('conversation', value || undefined))
+  // Both keys travel in one navigation: filtering also clears the selection, and
+  // two `replace` calls in the same tick would each read a stale `route.query`,
+  // so the second would drop what the first wrote.
+  watch([inboxSearchQuery, selectedConversationId], ([query, conversationId]) => {
+    const nextQuery = {
+      ...route.query,
+      q: query.trim() ? query : undefined,
+      conversation: conversationId || undefined,
+    }
 
-  function updateQuery(key: InboxRouteQueryKey, value: string | undefined): void {
-    if (readQueryString(route.query[key]) === (value ?? '')) {
+    if (matchesQuery(nextQuery)) {
       return
     }
 
-    void router.replace({
-      query: {
-        ...route.query,
-        [key]: value,
-      },
-    })
+    void router.replace({ query: nextQuery })
+  })
+
+  function matchesQuery(nextQuery: Record<InboxRouteQueryKey, string | undefined>): boolean {
+    return (['q', 'conversation'] as const).every(
+      (key) => readQueryString(route.query[key]) === (nextQuery[key] ?? ''),
+    )
   }
 
   return {
