@@ -14,6 +14,7 @@ describe('messaging contracts', () => {
       id: 'message-1',
       conversationId: 'conversation-1',
       body: 'bom dia',
+      imageId: null,
       insertedAt: '2026-07-23T17:40:00.000000Z',
       sender: {
         id: 'user-1',
@@ -67,6 +68,7 @@ describe('messaging contracts', () => {
       conversationId: 'conversation-1',
       lastMessage: {
         preview: 'bom dia',
+        imageId: null,
         senderId: 'user-1',
         insertedAt: '2026-07-23T17:40:00.000000Z',
       },

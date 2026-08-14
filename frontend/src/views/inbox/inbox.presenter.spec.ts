@@ -38,6 +38,7 @@ describe('inbox presenter', () => {
       lastMessage: {
         id: 'message-1',
         body: 'Combinado',
+        imageId: null,
         senderId: currentUserId,
         insertedAt: '2026-07-22T09:42:00',
       },
@@ -123,6 +124,7 @@ function messageWithBody(body: string, insertedAt = '2026-07-22T09:42:00'): Pers
     id: 'message-search',
     conversationId: 'conversation-ana',
     body,
+    imageId: null,
     insertedAt,
     sender,
   }

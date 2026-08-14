@@ -1,6 +1,6 @@
 import type { PersistedMessage } from '@/types/message'
 
-import { requireRecord, requireString } from './decoders'
+import { requireOptionalNullableString, requireRecord, requireString, requireText } from './decoders'
 import { decodeChatUser } from './user'
 
 export function decodePersistedMessage(payload: unknown): PersistedMessage {
@@ -9,7 +9,8 @@ export function decodePersistedMessage(payload: unknown): PersistedMessage {
   return {
     id: requireString(data.id),
     conversationId: requireString(data.conversation_id),
-    body: requireString(data.body),
+    body: requireText(data.body),
+    imageId: requireOptionalNullableString(data.image_id),
     insertedAt: requireString(data.inserted_at),
     sender: decodeChatUser(data.sender),
   }

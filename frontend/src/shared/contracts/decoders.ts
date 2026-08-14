@@ -30,6 +30,19 @@ export function requireOptionalNullableString(value: unknown): string | null {
   return requireNullableString(value)
 }
 
+// An image-only message carries no body.
+export function requireText(value: unknown): string {
+  if (value === null || value === undefined) {
+    return ''
+  }
+
+  if (typeof value !== 'string') {
+    throw new Error('Expected string')
+  }
+
+  return value
+}
+
 export function requireNumber(value: unknown): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
     throw new Error('Expected number')

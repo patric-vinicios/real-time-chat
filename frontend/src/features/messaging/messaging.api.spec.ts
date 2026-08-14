@@ -31,6 +31,7 @@ describe('messaging.api', () => {
           id: 'message-1',
           conversationId: 'conversation-1',
           body: 'bom dia',
+          imageId: null,
           insertedAt: '2026-07-22T13:48:17.123456Z',
           sender: {
             id: 'user-ana',

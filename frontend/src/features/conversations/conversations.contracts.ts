@@ -6,6 +6,7 @@ import {
   requireOptionalNullableString,
   requireRecord,
   requireString,
+  requireText,
 } from '@/shared/contracts/decoders'
 import { decodeChatUser } from '@/shared/contracts/user'
 
@@ -31,6 +32,7 @@ export type ConversationRecord = PrivateConversation | GroupConversation
 interface InboxLastMessage {
   id: string
   body: string
+  imageId: string | null
   senderId: string
   insertedAt: string
 }
@@ -140,7 +142,8 @@ function decodeInboxLastMessage(payload: unknown): InboxLastMessage {
 
   return {
     id: requireString(data.id),
-    body: requireString(data.body),
+    body: requireText(data.body),
+    imageId: requireOptionalNullableString(data.image_id),
     senderId: requireString(data.sender_id),
     insertedAt: requireString(data.inserted_at),
   }

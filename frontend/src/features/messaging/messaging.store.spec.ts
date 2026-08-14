@@ -294,6 +294,7 @@ describe('messages.store', () => {
         conversationId: 'conversation-2',
         lastMessage: {
           preview: 'Resposta',
+          imageId: null,
           senderId: 'user-current',
           insertedAt: '2026-07-24T11:00:00Z',
         },
@@ -389,6 +390,7 @@ function persistedMessage(id: string, body: string): PersistedMessage {
     id,
     conversationId: 'conversation-1',
     body,
+    imageId: null,
     insertedAt: '2026-07-22T13:48:17.123456Z',
     sender: {
       id: 'user-ana',

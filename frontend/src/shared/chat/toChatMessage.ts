@@ -15,6 +15,7 @@ export function toChatMessage(
     text: message.body,
     time: formatMessageTime(message.insertedAt),
     insertedAt: message.insertedAt,
+    imageId: message.imageId,
     wide: message.body.length > 44,
   }
 }

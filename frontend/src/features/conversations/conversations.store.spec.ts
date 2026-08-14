@@ -112,6 +112,7 @@ describe('conversations.store inbox state', () => {
       conversationId: 'conversation-ana',
       lastMessage: {
         preview: 'nova mensagem',
+        imageId: null,
         senderId: 'user-ana',
         insertedAt: '2026-07-23T14:00:00Z',
       },
@@ -290,6 +291,7 @@ function conversationUpdate(conversationId: string, unread: boolean) {
     conversationId,
     lastMessage: {
       preview: 'nova mensagem',
+      imageId: null,
       senderId: 'user-ana',
       insertedAt: '2026-07-23T14:00:00Z',
     },

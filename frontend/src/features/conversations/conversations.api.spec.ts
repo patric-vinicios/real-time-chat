@@ -115,6 +115,7 @@ describe('conversations.api', () => {
         lastMessage: {
           id: 'message-latest',
           body: 'bom dia!',
+          imageId: null,
           senderId: 'user-ana',
           insertedAt: '2026-07-22T11:02:44.884210Z',
         },

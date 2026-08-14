@@ -44,6 +44,7 @@ describe('search.api', () => {
             id: 'message-1',
             conversationId: 'conversation-ana',
             body: 'Ajustei o cronograma final',
+            imageId: null,
             insertedAt: '2026-07-22T11:02:44.884210Z',
             sender: {
               id: 'user-ana',

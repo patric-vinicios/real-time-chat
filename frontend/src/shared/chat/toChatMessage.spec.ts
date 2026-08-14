@@ -8,6 +8,7 @@ const message: PersistedMessage = {
   id: 'message-1',
   conversationId: 'conversation-1',
   body: 'Olá',
+  imageId: null,
   insertedAt: '2026-07-22T09:42:00',
   sender: {
     id: 'user-ana',
@@ -27,7 +28,15 @@ describe('toChatMessage', () => {
       text: 'Olá',
       time: '09:42',
       insertedAt: '2026-07-22T09:42:00',
+      imageId: null,
       wide: false,
+    })
+  })
+
+  it('carries the image id of an image message', () => {
+    expect(toChatMessage({ ...message, body: '', imageId: 'image-1' }, 'user-current')).toMatchObject({
+      imageId: 'image-1',
+      text: '',
     })
   })
 

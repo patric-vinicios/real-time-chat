@@ -5,6 +5,7 @@ import {
   requireOptionalNullableString,
   requireRecord,
   requireString,
+  requireText,
 } from '@/shared/contracts/decoders'
 import { decodePersistedMessage } from '@/shared/contracts/message'
 
@@ -51,6 +52,12 @@ export function decodeMessageHistoryPage(payload: unknown): MessageHistoryPage {
   }
 }
 
+export function decodeCreatedMessage(payload: unknown): PersistedMessage {
+  const data = requireRecord(payload)
+
+  return decodePersistedMessage(data.message)
+}
+
 export function decodeMessageAck(payload: unknown): MessageAck {
   const data = requireRecord(payload)
 
@@ -83,7 +90,8 @@ export function decodeConversationUpdated(payload: unknown): ConversationUpdated
   return {
     conversationId: requireString(data.conversation_id),
     lastMessage: {
-      preview: requireString(lastMessage.preview),
+      preview: requireText(lastMessage.preview),
+      imageId: requireOptionalNullableString(lastMessage.image_id),
       senderId: requireString(lastMessage.sender_id),
       insertedAt: requireString(lastMessage.inserted_at),
     },

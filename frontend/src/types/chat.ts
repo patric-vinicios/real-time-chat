@@ -4,6 +4,7 @@ export interface ChatMessage {
   text: string
   time: string
   insertedAt?: string
+  imageId?: string | null
   wide?: boolean
   author?: string
   clientRef?: string
