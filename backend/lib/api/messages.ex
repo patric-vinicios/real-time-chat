@@ -133,28 +133,41 @@ defmodule Api.Messages do
   end
 
   @doc """
-  Retrieves an image with its associated message for authorization checks.
+  Resolves `image_id` to the stored file `caller` is allowed to read.
+
+  Access is the caller's participation in the conversation the image was sent
+  to, the same predicate that governs the message carrying it.
+
+  Returns `{:ok, %{path: path, content_type: type}}`, or `{:error, :not_found}`
+  for an unknown id and `{:error, :unauthorized}` for an outsider.
+
+  ## Examples
+
+      iex> Api.Messages.fetch_image(caller, image.id)
+      {:ok, %{path: "/app/priv/uploads/....png", content_type: "image/png"}}
   """
-  @spec get_image_with_message(term()) :: MessageImage.t() | nil
-  def get_image_with_message(image_id) when is_binary(image_id) do
-    Repo.one(
-      from img in MessageImage,
-        where: img.id == ^image_id,
-        preload: [message: :sender]
-    )
+  @spec fetch_image(User.t(), term()) ::
+          {:ok, %{path: String.t(), content_type: String.t()}}
+          | {:error, :not_found | :unauthorized}
+  def fetch_image(%User{} = caller, image_id) when is_binary(image_id) do
+    with %MessageImage{} = image <- load_image(image_id) || {:error, :not_found},
+         true <- Conversations.participant?(image.message.conversation_id, caller),
+         {:ok, path} <- UploadHandler.get_upload(image_id) do
+      {:ok, %{path: path, content_type: image.content_type}}
+    else
+      false -> {:error, :unauthorized}
+      {:error, :not_found, _detail} -> {:error, :not_found}
+      error -> error
+    end
   end
 
-  def get_image_with_message(_), do: nil
-
-  @doc """
-  Retrieves the file path for an uploaded image.
-  """
-  @spec get_upload_file(term()) :: {:ok, String.t()} | {:error, atom(), String.t()}
-  def get_upload_file(image_id) do
-    UploadHandler.get_upload(image_id)
-  end
+  def fetch_image(%User{}, _image_id), do: {:error, :not_found}
 
   # Private helpers for image uploading
+
+  defp load_image(image_id) do
+    Repo.one(from image in MessageImage, where: image.id == ^image_id, preload: :message)
+  end
 
   defp handle_image_upload(%Plug.Upload{} = upload) do
     image_id = Ecto.UUID.generate()
