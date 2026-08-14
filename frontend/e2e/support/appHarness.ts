@@ -44,7 +44,8 @@ interface ConversationResponse {
 interface MessageResponse {
   id: string
   conversation_id: string
-  body: string
+  body: string | null
+  image_id?: string | null
   inserted_at: string
   sender: UserResponse
   position?: number
@@ -66,7 +67,14 @@ export interface AppBackendState {
   nextContact: ContactResponse
   privateConversation: ConversationResponse
   sentMessages: MessageResponse[]
+  uploads: UploadedImage[]
   requests: CapturedRequest[]
+}
+
+interface UploadedImage {
+  conversationId: string
+  imageId: string
+  body: string | null
 }
 
 export function createBackendState(
@@ -84,6 +92,7 @@ export function createBackendState(
       userResponse('user-bruno', 'bruno', 'Bruno Lima'),
     ),
     sentMessages: [],
+    uploads: [],
     requests: [],
     ...overrides,
   }
@@ -199,7 +208,7 @@ export function inboxSummaryResponse(
 export function messageResponse(
   id: string,
   conversationId: string,
-  body: string,
+  body: string | null,
   sender = userResponse('user-ana', 'ana', 'Ana Beatriz'),
 ): MessageResponse {
   return {
@@ -230,8 +239,29 @@ async function mockBackend(page: Page, state: AppBackendState): Promise<void> {
     const url = new URL(request.url())
     const path = url.pathname
     const method = request.method()
-    const body = request.postData() ? (request.postDataJSON() as unknown) : null
+    const body = readJsonBody(request.postData(), request.headers()['content-type'])
     state.requests.push({ method, path, body })
+
+    const uploadMatch = path.match(/^\/api\/conversations\/([^/]+)\/messages\/upload$/)
+    if (uploadMatch && method === 'POST') {
+      const conversationId = decodeURIComponent(uploadMatch[1] ?? '')
+      const imageId = `image-${state.uploads.length + 1}`
+      const caption = readMultipartField(request.postData(), 'body')
+
+      state.uploads.push({ conversationId, imageId, body: caption })
+      await fulfillJson(route, 201, {
+        message: {
+          ...messageResponse(`upload-${state.uploads.length}`, conversationId, caption, userResponse()),
+          image_id: imageId,
+        },
+      })
+      return
+    }
+
+    if (path.startsWith('/api/uploads/') && method === 'GET') {
+      await route.fulfill({ status: 200, contentType: 'image/png', body: SAMPLE_PNG })
+      return
+    }
 
     if ((path === '/api/auth/login' || path === '/api/auth/register') && method === 'POST') {
       await fulfillJson(route, path.endsWith('register') ? 201 : 200, {
@@ -430,6 +460,29 @@ function decodePhoenixFrame(
   }
 
   return [frame[0], frame[1], frame[2], frame[3], frame[4]]
+}
+
+// A small solid PNG the browser can decode and lay out.
+const SAMPLE_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAUAAAADICAIAAAAWZq/8AAACYElEQVR4nO3TQQ0AIBDAsNOJJiQiBg98yJImFbDPZu0DRM33AuCZgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEXfLuNuvmUYQEAAAAASUVORK5CYII=',
+  'base64',
+)
+
+function readJsonBody(postData: string | null, contentType: string | undefined): unknown {
+  if (!postData || !contentType?.includes('application/json')) {
+    return null
+  }
+
+  return JSON.parse(postData) as unknown
+}
+
+// Playwright hands multipart bodies over as raw text.
+function readMultipartField(postData: string | null, field: string): string | null {
+  const match = postData?.match(
+    new RegExp(`name="${field}"\\r?\\n\\r?\\n([\\s\\S]*?)\\r?\\n-{2,}`),
+  )
+
+  return match ? match[1] : null
 }
 
 function requireRecord(value: unknown): Record<string, unknown> {

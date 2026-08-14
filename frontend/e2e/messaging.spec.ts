@@ -78,3 +78,45 @@ test('searches within the selected conversation and highlights the result', asyn
   await expect(page.getByRole('button', { name: 'Resultado anterior' })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Proximo resultado' })).toBeDisabled()
 })
+
+test('attaches images next to the composer and sends them with a caption', async ({ page }) => {
+  const conversationId = 'conversation-ana'
+  const state = createBackendState({
+    conversations: [
+      inboxSummaryResponse({
+        id: conversationId,
+        title: 'Ana Beatriz',
+        body: 'Mensagem anterior',
+      }),
+    ],
+    histories: { [conversationId]: [] },
+  })
+  await openAuthenticatedInbox(page, state)
+
+  await page.getByRole('button', { name: /Ana Beatriz/ }).click()
+  await page.getByLabel('Anexar imagens').click()
+  await page.getByLabel('Selecionar imagens').setInputFiles([
+    { name: 'primeira.png', mimeType: 'image/png', buffer: pngPixel() },
+    { name: 'segunda.png', mimeType: 'image/png', buffer: pngPixel() },
+  ])
+
+  await expect(page.getByAltText('primeira.png')).toBeVisible()
+  await expect(page.getByAltText('segunda.png')).toBeVisible()
+
+  await page.getByRole('textbox', { name: 'Mensagem', exact: true }).fill('olha isso')
+  await page.getByRole('button', { name: 'Enviar mensagem' }).click()
+
+  await expect(page.getByAltText('Imagem da mensagem')).toHaveCount(2)
+  await expect.poll(() => state.uploads).toHaveLength(2)
+  expect(state.uploads[0]?.body).toBe('olha isso')
+  expect(state.uploads[1]?.body).toBeNull()
+  await expect(page.getByAltText('primeira.png')).toBeHidden()
+  await expect(page.getByRole('textbox', { name: 'Mensagem', exact: true })).toHaveValue('')
+})
+
+function pngPixel(): Buffer {
+  return Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+    'base64',
+  )
+}
