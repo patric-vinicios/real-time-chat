@@ -98,6 +98,7 @@ defmodule ApiWeb.Conversations.ConversationJSON do
       id: message.id,
       body: message.body,
       sender_id: message.sender_id,
+      image_id: message.image_id,
       inserted_at: message.inserted_at
     }
   end

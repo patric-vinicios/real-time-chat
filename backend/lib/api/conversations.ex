@@ -47,6 +47,7 @@ defmodule Api.Conversations do
           id: Ecto.UUID.t(),
           body: String.t(),
           sender_id: Ecto.UUID.t(),
+          image_id: Ecto.UUID.t() | nil,
           inserted_at: DateTime.t()
         }
 
@@ -540,7 +541,7 @@ defmodule Api.Conversations do
       :left_lateral,
       [conversation: c],
       lm in fragment(
-        "SELECT m.id AS id, m.body AS body, m.sender_id AS sender_id, m.inserted_at AS inserted_at FROM messages AS m WHERE m.conversation_id = ? ORDER BY m.inserted_at DESC, m.seq DESC LIMIT 1",
+        "SELECT m.id AS id, m.body AS body, m.sender_id AS sender_id, m.image_id AS image_id, m.inserted_at AS inserted_at FROM messages AS m WHERE m.conversation_id = ? ORDER BY m.inserted_at DESC, m.seq DESC LIMIT 1",
         c.id
       ),
       on: true,
@@ -587,6 +588,7 @@ defmodule Api.Conversations do
         last_message_id: type(fragment("?.id", lm), Ecto.UUID),
         last_message_body: type(fragment("?.body", lm), :string),
         last_message_sender_id: type(fragment("?.sender_id", lm), Ecto.UUID),
+        last_message_image_id: type(fragment("?.image_id", lm), Ecto.UUID),
         last_message_inserted_at: type(fragment("?.inserted_at", lm), :utc_datetime_usec),
         unread: fragment("?.unread", un),
         counterpart_id: cp.id,
@@ -744,6 +746,7 @@ defmodule Api.Conversations do
       id: row.last_message_id,
       body: Preview.truncate(row.last_message_body),
       sender_id: row.last_message_sender_id,
+      image_id: row.last_message_image_id,
       inserted_at: row.last_message_inserted_at
     }
   end
