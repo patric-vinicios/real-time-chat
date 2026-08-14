@@ -37,10 +37,8 @@ defmodule ApiWeb.ConversationChannel do
   alias Api.Conversations
   alias Api.Messages
   alias ApiWeb.ChangesetJSON
-  alias ApiWeb.Conversations.ConversationJSON
   alias ApiWeb.Conversations.MessageJSON
-  alias ApiWeb.Endpoint
-  alias ApiWeb.EventLog
+  alias ApiWeb.MessageBroadcast
   alias ApiWeb.Presence
   alias ApiWeb.RateLimiter
   alias Phoenix.Socket.Broadcast
@@ -67,7 +65,6 @@ defmodule ApiWeb.ConversationChannel do
         persist_and_broadcast(socket, payload, client_ref)
 
       {:error, retry_after_ms} ->
-        EventLog.message_rate_limited(user.id, retry_after_ms)
         reply_error(socket, %{reason: "rate_limited", retry_after_ms: retry_after_ms}, client_ref)
     end
   end
@@ -135,7 +132,7 @@ defmodule ApiWeb.ConversationChannel do
       {:ok, message} ->
         data = MessageJSON.data(message)
         broadcast_from!(socket, "message:new", data)
-        notify_participants(conversation_id, message)
+        MessageBroadcast.notify_participants(message)
         {:reply, {:ok, %{message: data, client_ref: client_ref}}, socket}
 
       {:error, %Ecto.Changeset{} = changeset} ->
@@ -147,16 +144,6 @@ defmodule ApiWeb.ConversationChannel do
 
       {:error, :not_found} ->
         reply_error(socket, %{reason: "unauthorized"}, client_ref)
-    end
-  end
-
-  defp notify_participants(conversation_id, message) do
-    for recipient_id <- Conversations.participant_ids(conversation_id) do
-      Endpoint.broadcast(
-        "user:#{recipient_id}",
-        "conversation:updated",
-        ConversationJSON.updated(%{message: message, recipient_id: recipient_id})
-      )
     end
   end
 

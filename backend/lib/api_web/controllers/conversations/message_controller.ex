@@ -18,6 +18,7 @@ defmodule ApiWeb.Conversations.MessageController do
   use ApiWeb, :controller
 
   alias Api.Messages
+  alias ApiWeb.MessageBroadcast
   alias Ecto.Changeset
 
   action_fallback ApiWeb.FallbackController
@@ -50,6 +51,10 @@ defmodule ApiWeb.Conversations.MessageController do
              conversation_id,
              conn.params
            ) do
+      # Persist before publish, as the channel does, so every event names a row
+      # the history endpoint can return.
+      MessageBroadcast.publish(message)
+
       conn
       |> put_status(:created)
       |> render(:create, message: message)
