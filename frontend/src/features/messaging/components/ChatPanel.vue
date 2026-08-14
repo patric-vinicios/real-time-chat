@@ -3,7 +3,7 @@
     <p class="text-center text-[14px] text-[#737373]">{{ emptyStateMessage }}</p>
   </section>
 
-  <section v-else class="grid h-full min-h-0 min-w-0 grid-rows-[64px_minmax(0,1fr)_88px] bg-[#fbfbfb]">
+  <section v-else class="grid h-full min-h-0 min-w-0 grid-rows-[64px_minmax(0,1fr)_auto] bg-[#fbfbfb]">
     <header class="border-b border-[#e8e8e8] bg-white px-5">
       <div
         v-if="isSearching"
@@ -147,6 +147,7 @@
             :side="message.side"
             :text="message.text"
             :time="message.time"
+            :wide="message.wide"
             :author="conversation.type === 'group' ? message.author : undefined"
             :is-highlighted="message.id === searchActiveMessageId"
             :highlight-ranges="message.id === searchActiveMessageId ? searchActiveMatchOffsets : []"
@@ -164,15 +165,57 @@
     </div>
 
     <form
-      class="grid grid-cols-[minmax(0,1fr)_44px] grid-rows-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 border-t border-[#e8e8e8] bg-white px-5 py-3"
+      class="grid grid-cols-[44px_minmax(0,1fr)_44px] gap-x-3 gap-y-2 border-t border-[#e8e8e8] bg-white px-5 py-3"
       @submit.prevent="$emit('sendMessage')"
     >
-      <p class="col-span-2 text-[12px] text-[#737373]">Enviar: CTRL + ENTER</p>
+      <p class="col-span-3 text-[12px] text-[#737373]">Enviar: CTRL + ENTER</p>
+
+      <ul v-if="attachments.length > 0" class="col-span-3 flex gap-2 overflow-x-auto pb-1">
+        <li v-for="attachment in attachments" :key="attachment.id" class="relative shrink-0">
+          <img
+            :src="attachment.previewUrl"
+            :alt="attachment.name"
+            class="h-16 w-16 rounded-md border border-[#e8e8e8] object-cover"
+          />
+          <button
+            class="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full border border-[#e8e8e8] bg-white text-[#171717] hover:bg-[#f5f5f5]"
+            type="button"
+            :aria-label="`Remover ${attachment.name}`"
+            @click="$emit('removeImage', attachment.id)"
+          >
+            <X :size="12" :stroke-width="2" aria-hidden="true" />
+          </button>
+        </li>
+      </ul>
+
+      <p v-if="composerError" class="col-span-3 text-[12px] text-[#991b1b]" role="alert">
+        {{ composerError }}
+      </p>
+
+      <label class="sr-only" for="message-images">Selecionar imagens</label>
+      <input
+        id="message-images"
+        ref="imageInput"
+        class="sr-only"
+        type="file"
+        accept="image/png,image/jpeg,image/gif,image/webp"
+        multiple
+        @change="selectImages"
+      />
+      <button
+        class="grid h-full min-h-11 w-11 place-items-center rounded-lg border border-[#e8e8e8] bg-white text-[#171717] hover:bg-[#f5f5f5]"
+        type="button"
+        aria-label="Anexar imagens"
+        @click="openImagePicker"
+      >
+        <Paperclip :size="18" :stroke-width="2" aria-hidden="true" />
+      </button>
+
       <label class="sr-only" for="message">Mensagem</label>
       <textarea
         id="message"
         :value="messageDraft"
-        class="min-h-0 resize-none rounded-lg border border-[#e8e8e8] bg-white px-4 py-3 text-[#171717] placeholder:text-[#a3a3a3] focus:outline-2 focus:outline-offset-1 focus:outline-black"
+        class="min-h-11 resize-none rounded-lg border border-[#e8e8e8] bg-white px-4 py-3 text-[#171717] placeholder:text-[#a3a3a3] focus:outline-2 focus:outline-offset-1 focus:outline-black"
         placeholder="Escreva uma mensagem..."
         rows="1"
         @input="$emit('update:messageDraft', ($event.target as HTMLTextAreaElement).value)"
@@ -180,10 +223,10 @@
       />
       <button
         class="grid h-full min-h-11 w-11 place-items-center rounded-lg border border-black bg-black text-white hover:bg-[#222222]"
-        :class="{ 'opacity-50': !canSendMessage }"
+        :class="{ 'opacity-50': isSendDisabled }"
         type="submit"
         aria-label="Enviar mensagem"
-        :disabled="!canSendMessage"
+        :disabled="isSendDisabled"
       >
         <Navigation fill="currentColor" :size="18" :stroke-width="2" aria-hidden="true" />
       </button>
@@ -192,18 +235,24 @@
 </template>
 
 <script setup lang="ts">
-import { ArrowLeft, ChevronDown, ChevronUp, Navigation, Search, UsersRound, X } from '@lucide/vue'
+import { ArrowLeft, ChevronDown, ChevronUp, Navigation, Paperclip, Search, UsersRound, X } from '@lucide/vue'
 import { computed, nextTick, useTemplateRef, watch } from 'vue'
 
 import MessageBubble from '@/components/MessageBubble.vue'
-import MessageImageAttachment from './MessageImageAttachment.vue'
 import type { ChatConversation } from '@/types/chat'
 import type { ConversationSearchStatus, SearchMatchOffset } from '@/types/search'
 
+import type { MessageAttachment } from '../useMessageComposer'
+import MessageImageAttachment from './MessageImageAttachment.vue'
+
 const props = defineProps<{
   conversation: ChatConversation | null
+  attachments: readonly MessageAttachment[]
+  attachmentError: string | null
+  sendError: string | null
   authToken: string | null
   canSendMessage: boolean
+  isSendingMessage: boolean
   isSearching: boolean
   isLoadingHistory: boolean
   isLoadingOlder: boolean
@@ -223,6 +272,7 @@ const props = defineProps<{
 
 const messageScroller = useTemplateRef<HTMLElement>('messageScroller')
 const searchInput = useTemplateRef<HTMLInputElement>('searchInput')
+const imageInput = useTemplateRef<HTMLInputElement>('imageInput')
 let previousScrollHeight = 0
 
 watch(
@@ -277,7 +327,7 @@ watch(
   { flush: 'post', immediate: true },
 )
 
-defineEmits<{
+const emit = defineEmits<{
   closeSearch: []
   closeConversation: []
   openGroupDetails: []
@@ -285,6 +335,8 @@ defineEmits<{
   loadOlderMessages: []
   nextSearchResult: []
   previousSearchResult: []
+  removeImage: [attachmentId: string]
+  selectImages: [images: File[]]
   sendMessage: []
   'update:searchTerm': [searchTerm: string]
   'update:messageDraft': [messageDraft: string]
@@ -292,6 +344,12 @@ defineEmits<{
 
 const canNavigateSearch = computed(() => props.searchTotalMatches > 1 && props.searchStatus === 'success')
 const emptyStateMessage = computed(() => props.realtimeError ?? 'Selecione uma conversa')
+const composerError = computed(() => props.attachmentError ?? props.sendError)
+// Attachments upload over HTTP, so a pending selection is sendable even while
+// the realtime channel is down.
+const isSendDisabled = computed(
+  () => props.isSendingMessage || (props.attachments.length === 0 && !props.canSendMessage),
+)
 
 watch(
   () => props.isSearching,
@@ -326,6 +384,22 @@ const searchStatusLabel = computed(() => {
 
   return '0 / 0'
 })
+
+function openImagePicker(): void {
+  imageInput.value?.click()
+}
+
+function selectImages(event: Event): void {
+  const input = event.target as HTMLInputElement
+  const images = Array.from(input.files ?? [])
+
+  if (images.length > 0) {
+    emit('selectImages', images)
+  }
+
+  // Clearing the input lets the same file be picked again after removal.
+  input.value = ''
+}
 
 function messageIdentity(message: ChatConversation['messages'][number]): string {
   return message.id ?? message.clientRef ?? `${message.side}:${message.time}:${message.author ?? ''}:${message.text}`

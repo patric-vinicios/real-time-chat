@@ -197,14 +197,34 @@ export function mockAuthenticatedFetch(options: {
   historyResponses?: unknown[][]
   conversationDetails?: unknown
   searchResult?: unknown
+  uploadedMessages?: unknown[]
 }) {
   const conversations = options.conversations ?? []
   const filteredConversations = options.filteredConversations ?? conversations
+  const uploadedMessages = [...(options.uploadedMessages ?? [])]
   let historyResponseIndex = 0
 
   const fetchMock = vi.fn((url: string | URL | Request, init?: RequestInit) => {
     const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url
     const method = init?.method ?? 'GET'
+
+    if (href.endsWith('/messages/upload') && method === 'POST') {
+      const message = uploadedMessages.shift()
+
+      return Promise.resolve(
+        message === undefined
+          ? jsonResponse(500, {
+              errors: { code: 'unexpected_upload', detail: 'No upload response was queued' },
+            })
+          : jsonResponse(201, { message }),
+      )
+    }
+
+    if (href.startsWith('http://localhost:4000/api/uploads/') && method === 'GET') {
+      return Promise.resolve(
+        new Response('bytes', { status: 200, headers: { 'Content-Type': 'image/png' } }),
+      )
+    }
 
     if (href === 'http://localhost:4000/api/contacts' && method === 'GET') {
       return Promise.resolve(jsonResponse(200, { contacts: options.contacts ?? [] }))
@@ -305,16 +325,19 @@ export function realtimeMessageResponse({
   body,
   senderId,
   senderName,
+  imageId = null,
 }: {
   id: string
-  body: string
+  body: string | null
   senderId: string
   senderName: string
+  imageId?: string | null
 }) {
   return {
     id,
     conversation_id: 'ana',
     body,
+    image_id: imageId,
     inserted_at: '2026-07-23T17:40:00.000000Z',
     sender: {
       id: senderId,

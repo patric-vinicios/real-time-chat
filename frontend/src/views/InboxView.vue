@@ -64,7 +64,11 @@
       <ChatPanel
         v-model:message-draft="messageDraft"
         v-model:search-term="searchTerm"
+        :attachment-error="attachmentError"
+        :attachments="messageAttachments"
         :auth-token="token"
+        :is-sending-message="isSendingMessage"
+        :send-error="uploadError"
         :can-send-message="canSendMessage"
         :can-load-older="selectedHistoryState.hasMore"
         :conversation="selectedConversation"
@@ -87,6 +91,8 @@
         @open-group-details="openGroupDetails"
         @open-search="openSearch"
         @previous-search-result="selectPreviousSearchResult"
+        @remove-image="removeMessageImage"
+        @select-images="addMessageImages"
         @send-message="sendMessage"
         :class="{ 'max-[859px]:hidden': isMobileListVisible }"
       />
@@ -124,6 +130,7 @@ import ChatPanel from '@/features/messaging/components/ChatPanel.vue'
 import { useMessageImagesStore } from '@/features/messaging/messaging.images.store'
 import { useMessagesStore, useMessagingStore } from '@/features/messaging/messaging.store'
 import { useConversationHistory } from '@/features/messaging/useConversationHistory'
+import { useImageMessageUpload } from '@/features/messaging/useImageMessageUpload'
 import { useMessageComposer } from '@/features/messaging/useMessageComposer'
 import { useRealtimeMessaging } from '@/features/messaging/useRealtimeMessaging'
 import { useConversationPresence } from '@/features/presence/useConversationPresence'
@@ -226,9 +233,22 @@ const {
   onReconnect: recoverAfterReconnect,
 })
 const {
+  error: uploadError,
+  send: uploadMessageImages,
+} = useImageMessageUpload({
+  token,
+  userId: currentUserId,
+  conversationId: selectedConversationId,
+})
+const {
+  addImages: addMessageImages,
+  attachmentError,
+  attachments: messageAttachments,
   draft: messageDraft,
+  isSending: isSendingMessage,
+  removeImage: removeMessageImage,
   submit: sendMessage,
-} = useMessageComposer({ send: sendRealtimeMessage })
+} = useMessageComposer({ send: sendRealtimeMessage, sendImages: uploadMessageImages })
 
 const selectedConversation = computed(() => {
   const conversation =

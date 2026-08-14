@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/vue'
+import { fireEvent, render, screen } from '@testing-library/vue'
 import { flushPromises } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -128,6 +128,81 @@ describe('ChatPanel', () => {
     expect(screen.getByText('olha isso')).toBeTruthy()
   })
 
+  it('opens the picker from the attach button and reports the chosen images', async () => {
+    const { emitted } = render(ChatPanel, { props: defaultProps() })
+    const picker = screen.getByLabelText('Selecionar imagens') as HTMLInputElement
+    const click = vi.spyOn(picker, 'click')
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Anexar imagens' }))
+    expect(click).toHaveBeenCalledOnce()
+
+    const images = [
+      new File(['x'], 'primeira.png', { type: 'image/png' }),
+      new File(['x'], 'segunda.png', { type: 'image/png' }),
+    ]
+    Object.defineProperty(picker, 'files', { configurable: true, value: images })
+    await fireEvent.change(picker)
+
+    expect(emitted('selectImages')).toEqual([[images]])
+    // Cleared so the very same file can be picked again after being removed.
+    expect(picker.value).toBe('')
+  })
+
+  it('previews the pending attachments and removes the one asked for', async () => {
+    const { emitted } = render(ChatPanel, {
+      props: {
+        ...defaultProps(),
+        attachments: [
+          { id: 'attachment-1', file: new File(['x'], 'primeira.png'), name: 'primeira.png', previewUrl: 'blob:1' },
+          { id: 'attachment-2', file: new File(['x'], 'segunda.png'), name: 'segunda.png', previewUrl: 'blob:2' },
+        ],
+      },
+    })
+
+    expect(screen.getAllByRole('img').map((image) => image.getAttribute('alt'))).toEqual([
+      'primeira.png',
+      'segunda.png',
+    ])
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Remover segunda.png' }))
+
+    expect(emitted('removeImage')).toEqual([['attachment-2']])
+  })
+
+  it('reports a rejected selection to the user', () => {
+    render(ChatPanel, {
+      props: { ...defaultProps(), attachmentError: 'Nao foi possivel anexar: nota.pdf (formato nao suportado).' },
+    })
+
+    expect(screen.getByRole('alert').textContent).toContain('nota.pdf (formato nao suportado)')
+  })
+
+  it('reports a failed upload next to the composer', () => {
+    render(ChatPanel, {
+      props: { ...defaultProps(), sendError: 'A imagem deve ter no máximo 5 MB.' },
+    })
+
+    expect(screen.getByRole('alert').textContent).toContain('A imagem deve ter no máximo 5 MB.')
+  })
+
+  it('allows sending attachments while the realtime channel is unavailable', async () => {
+    const attachments = [
+      { id: 'attachment-1', file: new File(['x'], 'primeira.png'), name: 'primeira.png', previewUrl: 'blob:1' },
+    ]
+    const { rerender } = render(ChatPanel, {
+      props: { ...defaultProps(), canSendMessage: false },
+    })
+    const sendButton = () => screen.getByRole('button', { name: 'Enviar mensagem' }) as HTMLButtonElement
+
+    expect(sendButton().disabled).toBe(true)
+
+    await rerender({ ...defaultProps(), canSendMessage: false, attachments })
+    expect(sendButton().disabled).toBe(false)
+
+    await rerender({ ...defaultProps(), canSendMessage: false, isSendingMessage: true, attachments })
+    expect(sendButton().disabled).toBe(true)
+  })
+
   it('reports truncated search progress and enables navigation for multiple results', () => {
     render(ChatPanel, {
       props: {
@@ -251,8 +326,12 @@ describe('ChatPanel', () => {
 function defaultProps() {
   return {
     conversation,
+    attachments: [],
+    attachmentError: null,
+    sendError: null,
     authToken: null,
     canSendMessage: true,
+    isSendingMessage: false,
     isSearching: false,
     isLoadingHistory: false,
     isLoadingOlder: false,

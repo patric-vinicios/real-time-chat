@@ -3,7 +3,7 @@ import { ref } from 'vue'
 
 import { fetchMessageImage } from './messaging.api'
 
-export type MessageImageStatus = 'loading' | 'ready' | 'error'
+type MessageImageStatus = 'loading' | 'ready' | 'error'
 
 interface MessageImageEntry {
   status: MessageImageStatus
