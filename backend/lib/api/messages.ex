@@ -162,7 +162,7 @@ defmodule Api.Messages do
   defp handle_image_upload(%Plug.Upload{} = upload) do
     image_id = Ecto.UUID.generate()
 
-    case UploadHandler.save_upload(image_id, Map.from_struct(upload)) do
+    case UploadHandler.save_upload(image_id, upload) do
       {:ok, metadata} ->
         {:ok, image_id, metadata}
 
