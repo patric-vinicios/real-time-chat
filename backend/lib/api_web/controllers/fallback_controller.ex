@@ -69,7 +69,11 @@ defmodule ApiWeb.FallbackController do
     cannot_remove_self:
       {:unprocessable_entity, "cannot_remove_self",
        "The creator cannot remove themselves; leave the group instead"},
-    not_a_participant: {:forbidden, "not_a_participant", "You have left this conversation"}
+    not_a_participant: {:forbidden, "not_a_participant", "You have left this conversation"},
+    invalid_upload: {:bad_request, "invalid_upload", "The request carries no image file"},
+    invalid_format:
+      {:bad_request, "invalid_format", "The image must be a JPEG, PNG, GIF or WebP file"},
+    file_too_large: {:request_entity_too_large, "file_too_large", "The image must be at most 5MB"}
   }
 
   @spec call(Plug.Conn.t(), term()) :: Plug.Conn.t()
