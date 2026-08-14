@@ -126,7 +126,12 @@ defmodule ApiWeb.ConversationChannel do
   defp persist_and_broadcast(socket, payload, client_ref) do
     %{current_user: user, conversation_id: conversation_id} = socket.assigns
 
-    case Messages.create_message(user, conversation_id, %{body: Map.get(payload, "body")}) do
+    message_attrs = %{
+      "body" => Map.get(payload, "body"),
+      "image_id" => Map.get(payload, "image_id")
+    }
+
+    case Messages.create_message(user, conversation_id, message_attrs) do
       {:ok, message} ->
         data = MessageJSON.data(message)
         broadcast_from!(socket, "message:new", data)

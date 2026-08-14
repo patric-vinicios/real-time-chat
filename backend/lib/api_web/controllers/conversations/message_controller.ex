@@ -1,9 +1,10 @@
 defmodule ApiWeb.Conversations.MessageController do
   @moduledoc """
-  Reading a conversation's history, one page at a time.
+  Reading a conversation's history, one page at a time, and uploading messages with images.
 
-  Read-only by design: messages are written over the channel, so there is no
-  send action here and the history endpoint is the whole REST surface for them.
+  History is read-only by design when accessed via REST: messages are written over the channel,
+  so there is no send action here and the history endpoint is the main REST surface for them.
+  The upload endpoint is an exception for multipart file handling.
 
   The pagination parameters are validated by a schemaless changeset before any
   domain call, so an out-of-range `limit` is a 422 naming the accepted range
@@ -37,6 +38,20 @@ defmodule ApiWeb.Conversations.MessageController do
     with {:ok, page_params} <- validate_page(params),
          {:ok, page} <- Messages.list_messages(conn.assigns.current_user, id, page_params) do
       render(conn, :index, page)
+    end
+  end
+
+  @doc "`POST /api/conversations/:id/messages/upload` — create a message with optional image attachment."
+  @spec upload(Plug.Conn.t(), map()) :: Plug.Conn.t() | {:error, term()}
+  def upload(conn, %{"id" => conversation_id}) do
+    with {:ok, message} <- Messages.create_message_with_image(
+      conn.assigns.current_user,
+      conversation_id,
+      conn.params
+    ) do
+      conn
+      |> put_status(:created)
+      |> render(:create, message: message)
     end
   end
 

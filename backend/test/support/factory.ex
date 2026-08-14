@@ -102,6 +102,22 @@ defmodule Api.Factory do
   end
 
   @doc """
+  One message image metadata record. The message is built by default, so a bare
+  `insert(:message_image)` is valid, and the message takes an override:
+  `insert(:message_image, message: msg)`.
+  """
+  def message_image_factory do
+    %Api.Messages.MessageImage{
+      message: build(:message),
+      filename: sequence(:image_filename, &"photo#{&1}.jpg"),
+      content_type: "image/jpeg",
+      file_size: 1024,
+      image_height: 480,
+      image_width: 640
+    }
+  end
+
+  @doc """
   A persisted group with its creator seated as an active member, so a bare
   `insert(:group)` is immediately valid. Override the name or creator inline:
   `insert(:group, creator: ana)`.

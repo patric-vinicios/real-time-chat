@@ -27,6 +27,8 @@ defmodule Api.Messages do
   alias Api.Messages.Cursor
   alias Api.Messages.Highlight
   alias Api.Messages.Message
+  alias Api.Messages.MessageImage
+  alias Api.Messages.UploadHandler
   alias Api.Repo
   alias Api.UUID
 
@@ -102,6 +104,116 @@ defmodule Api.Messages do
       |> put_inserted_at(attrs)
       |> Repo.insert()
       |> preload_sender(sender)
+    end
+  end
+
+  @doc """
+  Persists a message with an optional image attachment.
+
+  Similar to `create_message/3`, but handles multipart file uploads. Accepts the
+  controller's `conn.params` map which includes both `:body` and `:image` fields.
+
+  Returns `{:ok, message}` with sender preloaded and image metadata included,
+  or `{:error, changeset}` / `{:error, atom}`.
+  """
+  @spec create_message_with_image(User.t(), term(), map()) ::
+          {:ok, Message.t()}
+          | {:error, Ecto.Changeset.t(Message.t())}
+          | {:error, atom()}
+  def create_message_with_image(%User{} = sender, conversation_id, params) do
+    params = Map.new(params)
+    body = Map.get(params, "body", "")
+    image = Map.get(params, "image")
+
+    with {:ok, cid} <- UUID.cast(conversation_id),
+         :ok <- refute_non_participant(cid, sender),
+         {:ok, image_id, image_metadata} <- handle_image_upload(image),
+         {:ok, message} <- insert_message_with_image(cid, sender, body, image_id, image_metadata) do
+      {:ok, message}
+    end
+  end
+
+  @doc """
+  Retrieves an image with its associated message for authorization checks.
+  """
+  @spec get_image_with_message(term()) :: MessageImage.t() | nil
+  def get_image_with_message(image_id) when is_binary(image_id) do
+    Repo.one(
+      from img in MessageImage,
+        where: img.id == ^image_id,
+        preload: [message: :sender]
+    )
+  end
+
+  def get_image_with_message(_), do: nil
+
+  @doc """
+  Retrieves the file path for an uploaded image.
+  """
+  @spec get_upload_file(term()) :: {:ok, String.t()} | {:error, atom(), String.t()}
+  def get_upload_file(image_id) do
+    UploadHandler.get_upload(image_id)
+  end
+
+  # Private helpers for image uploading
+
+  defp handle_image_upload(nil), do: {:ok, nil, nil}
+
+  defp handle_image_upload(%Plug.Upload{} = upload) do
+    image_id = Ecto.UUID.generate()
+
+    case UploadHandler.save_upload(image_id, Map.from_struct(upload)) do
+      {:ok, metadata} ->
+        {:ok, image_id, metadata}
+
+      error ->
+        error
+    end
+  end
+
+  defp handle_image_upload(_), do: {:ok, nil, nil}
+
+  defp insert_message_with_image(conversation_id, sender, body, nil, nil) do
+    attrs = %{body: body}
+
+    %Message{conversation_id: conversation_id, sender_id: sender.id}
+    |> Message.changeset(attrs)
+    |> Repo.insert()
+    |> preload_sender(sender)
+  end
+
+  defp insert_message_with_image(conversation_id, sender, body, image_id, image_metadata) do
+    # Create the message and image metadata in a transaction
+    result =
+      Repo.transaction(fn ->
+        # First, create the message without image_id
+        message_attrs = %{body: body}
+
+        message =
+          %Message{conversation_id: conversation_id, sender_id: sender.id}
+          |> Message.changeset(message_attrs)
+          |> Repo.insert!()
+
+        # Then, create the MessageImage record with the message_id
+        image_attrs = Map.merge(image_metadata, %{id: image_id, message_id: message.id})
+
+        _image =
+          %MessageImage{}
+          |> MessageImage.changeset(image_attrs)
+          |> Repo.insert!()
+
+        # Finally, update the message to point to the image
+        message =
+          message
+          |> Ecto.Changeset.change(image_id: image_id)
+          |> Repo.update!()
+
+        %{message | sender: sender}
+      end)
+
+    case result do
+      {:ok, message} -> {:ok, message}
+      {:error, error} -> {:error, error}
     end
   end
 

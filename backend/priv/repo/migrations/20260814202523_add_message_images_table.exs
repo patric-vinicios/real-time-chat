@@ -10,7 +10,7 @@ defmodule Api.Repo.Migrations.AddMessageImagesTable do
       add :file_size, :integer, null: false
       add :image_height, :integer
       add :image_width, :integer
-      timestamps(type: :utc_datetime_usec)
+      timestamps(type: :utc_datetime_usec, updated_at: false)
     end
 
     create unique_index(:message_images, [:message_id])

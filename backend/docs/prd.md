@@ -335,8 +335,11 @@ All three audiences interact with the same contract from different distances, an
 - Persisted message records: message id, conversation id, sender user id, sender `@username` and display name, body, `inserted_at` (used by F07, F08, F09, F11)
 
 **Capabilities:**
-- `messages` table: `id` (UUID), `conversation_id`, `sender_id`, `body` (text), `inserted_at`, `updated_at`; composite index on `(conversation_id, inserted_at DESC, id DESC)` supporting keyset pagination
-- `body`: trimmed, 1–4000 characters after trimming; a body that is empty or whitespace-only is rejected; content is stored verbatim with no HTML processing, and escaping is the client's responsibility
+- `messages` table: `id` (UUID), `conversation_id`, `sender_id`, `body` (text), `image_id` (UUID, nullable), `inserted_at`, `updated_at`; composite index on `(conversation_id, inserted_at DESC, id DESC)` supporting keyset pagination
+- `message_images` table: `id` (UUID), `message_id` (UUID, foreign key cascade), `filename`, `content_type` (MIME type), `file_size`, `image_height`, `image_width`, `inserted_at`; unique index on `message_id`
+- `body`: trimmed, 1–4000 characters after trimming; a body that is empty or whitespace-only is rejected (unless an image is attached); content is stored verbatim with no HTML processing, and escaping is the client's responsibility
+- Image attachments: optional, one per message; stored locally in `priv/uploads/` with UUID-based filename; supported formats are JPG, PNG, GIF, WebP; maximum 5MB per image; served via `GET /api/uploads/:image_id`
+- `POST /api/conversations/:id/messages/upload` accepts multipart form with `body` (optional, 0–4000 chars) and `image` (optional, one image file); returns 201 with persisted message including image metadata
 - Authorization predicate `Conversations.participant?/2` is the single source of truth and is called from the history endpoint, the channel `join/3` and the send path; for group conversations it evaluates active membership at call time, and for departed members it additionally bounds visibility at `left_at`
 - `GET /api/conversations/:id/messages` with query params `limit` (default 30, maximum 100) and `before` (an opaque base64 cursor encoding `inserted_at` and `id`)
 - Keyset pagination: the query selects rows where `(inserted_at, id) < (cursor_inserted_at, cursor_id)` ordered descending, then reverses the page so the response is always ascending chronological; the response carries `{"messages": [...], "next_cursor": "<opaque|null>", "has_more": true|false}`
@@ -367,8 +370,9 @@ All three audiences interact with the same contract from different distances, an
 - `ApiWeb.UserSocket` mounted at `/socket`; `connect/3` reads the `token` connect param, verifies it through F02's token verification entry point, and assigns `socket.assigns.current_user_id`, returning `:error` on any failure so the handshake fails; the socket id is `"user_socket:<user_id>"` so all of a user's sockets can be disconnected together
 - Two channel topics: `conversation:<conversation_id>` for message traffic, and `user:<user_id>` for per-user notifications; a join to a `user:` topic whose id differs from the authenticated user is rejected
 - `join/3` on a conversation topic calls the same `Conversations.participant?/2` predicate used by REST (F06); a non-participant, a departed group member, or an unknown conversation id all receive `{:error, %{reason: "unauthorized"}}`
-- `new_message` inbound event with payload `{"body": "...", "client_ref": "<optional client-generated id>"}`; the handler persists through `Messages.create_message/3`, replies `{:ok, %{message: <full message>, client_ref: ...}}`, and broadcasts `message:new` to the conversation topic
+- `new_message` inbound event with payload `{"body": "...", "image_id": "<uuid|null>", "client_ref": "<optional client-generated id>"}`; the handler persists through `Messages.create_message/3`, replies `{:ok, %{message: <full message>, client_ref: ...}}`, and broadcasts `message:new` to the conversation topic
 - The reply is sent to the sender and the broadcast uses `broadcast_from/3`, so the sender receives the persisted record exactly once and can reconcile its optimistic bubble via `client_ref`
+- Broadcast payload includes `message:new` with full message data, including `image_id` if present; client fetches image from `/api/uploads/:image_id` if needed
 - Persist-then-broadcast ordering: a message is broadcast only after the database insert commits, so no client ever displays a message that is not durable
 - `conversation:updated` is pushed to each participant's `user:<user_id>` topic on every new message, carrying conversation id, last message preview (first 120 characters), last message timestamp, sender id and an unread indicator, so the conversation list stays current without joining every conversation topic
 - `conversation:added` is pushed to the `user:<user_id>` topic of a member the moment they are added to a group (F05), carrying the conversation id, so a member who is already connected gains the new group in their inbox — after fetching it over REST — without a reload; the personal topic is the only place a not-yet-participant already listens
@@ -403,8 +407,9 @@ All three audiences interact with the same contract from different distances, an
 
 **Capabilities:**
 - `GET /api/conversations` returning up to 200 conversations in a single request, ordered by last message timestamp descending, with conversations that have no messages ordered by their `inserted_at` and placed after those that do
-- Each entry contains: conversation id, type, display title (counterpart display name for private, group name for group), counterpart user id or active member count, last message body truncated to 120 characters, last message sender id, last message timestamp, and unread count
+- Each entry contains: conversation id, type, display title (counterpart display name for private, group name for group), counterpart user id or active member count, last message body truncated to 120 characters, last message sender id, last message timestamp, last message image_id (if present), and unread count
 - The last message per conversation is resolved with a single `LATERAL` join ordered by `(inserted_at DESC, id DESC)` over the same index used by history (F06), so the endpoint costs one round trip regardless of conversation count and never degenerates into N+1 queries
+- Image preview: if last message has an image, the response includes `last_message_image_id` so the client can render a thumbnail link to `/api/uploads/:image_id`
 - Unread count is computed as the number of messages in the conversation with `inserted_at > last_read_at` and `sender_id != current_user`; a null `last_read_at` counts all messages the user did not send
 - Unread counts are capped at 99 in the response with a boolean `unread_overflow` flag, so the query stops counting past the display limit
 - For groups, only messages sent while the user is an active member count as unread, and departed members are excluded from the list entirely once `left_at` is set
@@ -501,8 +506,8 @@ All three audiences interact with the same contract from different distances, an
 - Any server-rendered UI: LiveView pages, HEEx templates and browser-facing controllers; LiveDashboard remains only as a dev-only diagnostic
 - Client-side rendering concerns the API deliberately delegates: date separators, relative timestamps ("5 min ago"), "You:" preview prefixes, grouping contacts by initial letter, and highlighting search matches from the offsets provided
 
-**Message features beyond plain text**
-- File, image, audio and video attachments, and any upload or media-serving pipeline
+**Message features beyond plain text and images**
+- Audio and video attachments, and any audio/video pipeline
 - Editing and deleting messages, including soft delete and edit history
 - Reactions, replies/threads, mentions, forwarding, pinning and starring
 - Rich content processing: link previews, markdown rendering, emoji shortcodes

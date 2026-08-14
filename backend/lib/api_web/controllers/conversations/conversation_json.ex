@@ -84,6 +84,7 @@ defmodule ApiWeb.Conversations.ConversationJSON do
       last_message: %{
         preview: preview(message.body),
         sender_id: message.sender_id,
+        image_id: message.image_id,
         inserted_at: message.inserted_at
       },
       unread: message.sender_id != recipient_id
@@ -106,6 +107,8 @@ defmodule ApiWeb.Conversations.ConversationJSON do
       do: String.slice(body, 0, @preview_limit),
       else: body
   end
+
+  defp preview(nil), do: nil
 
   @spec data(Conversation.t(), Api.Accounts.User.t()) :: map()
   def data(%Conversation{type: :private} = conversation, caller) do

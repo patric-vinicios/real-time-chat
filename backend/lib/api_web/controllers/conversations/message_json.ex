@@ -30,6 +30,14 @@ defmodule ApiWeb.Conversations.MessageJSON do
   end
 
   @doc """
+  A single created message with image metadata (if present).
+  """
+  @spec create(map()) :: map()
+  def create(%{message: message}) do
+    %{message: data(message)}
+  end
+
+  @doc """
   A page of search hits: the matching messages newest-first, each carrying its
   1-based `position` and the `match_offsets` of the term, plus the total-match
   count and whether more than the cap existed.
@@ -68,6 +76,7 @@ defmodule ApiWeb.Conversations.MessageJSON do
       id: message.id,
       conversation_id: message.conversation_id,
       body: message.body,
+      image_id: message.image_id,
       inserted_at: message.inserted_at,
       sender: UserJSON.data(message.sender)
     }

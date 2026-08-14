@@ -523,6 +523,47 @@ defmodule ApiWeb.ConversationChannelTest do
     refute_push "presence:diff", _payload, 50
   end
 
+  # --- Image support -------------------------------------------------
+
+  test "broadcasts message:new with image_id when included in payload" do
+    {ana, carlos, thread} = private_pair()
+    _carlos_socket = joined(carlos, thread)
+    ana_socket = joined(ana, thread)
+    image = insert(:message_image)
+    image_id = image.id
+
+    ref = push(ana_socket, "new_message", %{"body" => "check this out", "image_id" => image_id})
+
+    assert_reply ref, :ok, %{message: message}
+    assert message.image_id == image_id
+
+    assert_push "message:new", broadcast
+    assert broadcast.image_id == image_id
+  end
+
+  test "allows sending message with image_id only (no body)" do
+    {ana, carlos, thread} = private_pair()
+    _carlos_socket = joined(carlos, thread)
+    ana_socket = joined(ana, thread)
+    image = insert(:message_image)
+    image_id = image.id
+
+    ref = push(ana_socket, "new_message", %{"image_id" => image_id})
+
+    assert_reply ref, :ok, %{message: message}
+    assert message.image_id == image_id
+    assert message.body == nil
+  end
+
+  test "rejects message without body and without image_id" do
+    {ana, _carlos, thread} = private_pair()
+    ana_socket = joined(ana, thread)
+
+    ref = push(ana_socket, "new_message", %{})
+
+    assert_reply ref, :error, %{reason: "validation_error", fields: %{body: [_]}}
+  end
+
   # --- Cross-feature integration -----------------------------------------
 
   test "a broadcast message is the exact record the history endpoint returns" do

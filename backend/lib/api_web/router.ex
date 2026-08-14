@@ -61,8 +61,13 @@ defmodule ApiWeb.Router do
       get "/conversations/:id/messages", MessageController, :index
       # A distinct segment count from `/messages`, so top-down matching has no
       # ordering hazard between the two.
+      post "/conversations/:id/messages/upload", MessageController, :upload
       get "/conversations/:id/messages/search", MessageController, :search
     end
+
+    # Image upload serving: the uploader link is scoped at the API root, not under
+    # conversations, so a client can fetch `/api/uploads/:id` with the same `current_user`.
+    get "/uploads/:image_id", UploadsController, :show
   end
 
   if Application.compile_env(:api, :dev_routes) do
