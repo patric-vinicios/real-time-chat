@@ -127,9 +127,8 @@ defmodule Api.Messages do
 
     with {:ok, cid} <- UUID.cast(conversation_id),
          :ok <- refute_non_participant(cid, sender),
-         {:ok, image_id, image_metadata} <- handle_image_upload(image),
-         {:ok, message} <- insert_message_with_image(cid, sender, body, image_id, image_metadata) do
-      {:ok, message}
+         {:ok, image_id, image_metadata} <- handle_image_upload(image) do
+      insert_message_with_image(cid, sender, body, image_id, image_metadata)
     end
   end
 
@@ -157,64 +156,60 @@ defmodule Api.Messages do
 
   # Private helpers for image uploading
 
-  defp handle_image_upload(nil), do: {:ok, nil, nil}
-
   defp handle_image_upload(%Plug.Upload{} = upload) do
     image_id = Ecto.UUID.generate()
 
     case UploadHandler.save_upload(image_id, upload) do
-      {:ok, metadata} ->
-        {:ok, image_id, metadata}
-
-      error ->
-        error
+      {:ok, metadata} -> {:ok, image_id, metadata}
+      error -> error
     end
   end
 
   defp handle_image_upload(_), do: {:ok, nil, nil}
 
   defp insert_message_with_image(conversation_id, sender, body, nil, nil) do
-    attrs = %{body: body}
-
     %Message{conversation_id: conversation_id, sender_id: sender.id}
-    |> Message.changeset(attrs)
+    |> Message.changeset(%{body: body})
     |> Repo.insert()
     |> preload_sender(sender)
   end
 
+  # `messages.image_id` and `message_images.message_id` reference each other, so
+  # the message lands first without its pointer and is updated once the image
+  # row exists. The transaction keeps that intermediate state invisible.
   defp insert_message_with_image(conversation_id, sender, body, image_id, image_metadata) do
-    # Create the message and image metadata in a transaction
     result =
       Repo.transaction(fn ->
-        # First, create the message without image_id
-        message_attrs = %{body: body}
-
-        message =
-          %Message{conversation_id: conversation_id, sender_id: sender.id}
-          |> Message.changeset(message_attrs)
-          |> Repo.insert!()
-
-        # Then, create the MessageImage record with the message_id
-        image_attrs = Map.merge(image_metadata, %{id: image_id, message_id: message.id})
-
-        _image =
-          %MessageImage{}
-          |> MessageImage.changeset(image_attrs)
-          |> Repo.insert!()
-
-        # Finally, update the message to point to the image
-        message =
-          message
-          |> Ecto.Changeset.change(image_id: image_id)
-          |> Repo.update!()
-
-        %{message | sender: sender}
+        with {:ok, message} <- insert_image_message(conversation_id, sender, body),
+             {:ok, _image} <- insert_image(image_id, message.id, image_metadata),
+             {:ok, message} <- Repo.update(Ecto.Changeset.change(message, image_id: image_id)) do
+          %{message | sender: sender}
+        else
+          {:error, error} -> Repo.rollback(error)
+        end
       end)
 
     case result do
-      {:ok, message} -> {:ok, message}
-      {:error, error} -> {:error, error}
+      {:ok, message} ->
+        {:ok, message}
+
+      {:error, error} ->
+        # Nothing references the stored file once the insert is undone.
+        UploadHandler.discard_upload(image_id)
+        {:error, error}
     end
+  end
+
+  defp insert_image_message(conversation_id, sender, body) do
+    %Message{conversation_id: conversation_id, sender_id: sender.id}
+    |> Message.changeset(%{body: body}, image_attached?: true)
+    |> Repo.insert()
+  end
+
+  defp insert_image(image_id, message_id, image_metadata) do
+    %MessageImage{id: image_id, message_id: message_id}
+    |> MessageImage.changeset(image_metadata)
+    |> Repo.insert()
   end
 
   @doc """
