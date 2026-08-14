@@ -176,6 +176,12 @@ const backendDetailsPtBr: Record<string, string> = {
   'The creator cannot remove themselves; leave the group instead':
     'O criador não pode remover a si mesmo; saia do grupo.',
   'You have left this conversation': 'Você saiu desta conversa.',
+  'Image format not supported': 'Formato de imagem não suportado. Use JPEG, PNG, GIF ou WebP.',
+  'Image exceeds 5MB limit': 'A imagem deve ter no máximo 5 MB.',
+  'The request carries no image file': 'Nenhuma imagem foi enviada.',
+  'The image must be a JPEG, PNG, GIF or WebP file':
+    'Formato de imagem não suportado. Use JPEG, PNG, GIF ou WebP.',
+  'The image must be at most 5MB': 'A imagem deve ter no máximo 5 MB.',
   'A resposta do servidor não pôde ser lida.': 'A resposta do servidor não pôde ser lida.',
   'Não foi possível conectar ao servidor.': 'Não foi possível conectar ao servidor.',
   'Não foi possível ler a resposta do servidor.': 'Não foi possível ler a resposta do servidor.',
