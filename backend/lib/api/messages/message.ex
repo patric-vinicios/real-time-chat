@@ -12,6 +12,7 @@ defmodule Api.Messages.Message do
 
   alias Api.Accounts.User
   alias Api.Conversations.Conversation
+  alias Api.Messages.MessageImage
 
   @body_max_length 4000
 
@@ -22,6 +23,8 @@ defmodule Api.Messages.Message do
           sender_id: Ecto.UUID.t() | nil,
           sender: User.t() | Ecto.Association.NotLoaded.t() | nil,
           body: String.t() | nil,
+          image_id: Ecto.UUID.t() | nil,
+          image: MessageImage.t() | Ecto.Association.NotLoaded.t() | nil,
           seq: integer() | nil,
           headline: String.t() | nil,
           inserted_at: DateTime.t() | nil,
@@ -31,6 +34,7 @@ defmodule Api.Messages.Message do
   schema "messages" do
     belongs_to :conversation, Conversation
     belongs_to :sender, User
+    belongs_to :image, MessageImage, foreign_key: :image_id, type: :binary_id
     field :body, :string
     field :seq, :integer, read_after_writes: true
     # Populated only by search, from ts_headline, to compute match offsets.
@@ -62,9 +66,9 @@ defmodule Api.Messages.Message do
   @spec changeset(t(), map()) :: Ecto.Changeset.t(t())
   def changeset(message, attrs \\ %{}) do
     message
-    |> cast(attrs, [:body])
+    |> cast(attrs, [:body, :image_id])
     |> update_change(:body, &String.trim/1)
-    |> validate_required([:body])
+    |> validate_body_or_image()
     |> validate_length(:body, min: 1, max: @body_max_length)
     |> check_constraint(:body,
       name: :messages_body_length,
@@ -72,5 +76,18 @@ defmodule Api.Messages.Message do
     )
     |> foreign_key_constraint(:conversation_id)
     |> foreign_key_constraint(:sender_id)
+    |> foreign_key_constraint(:image_id)
+  end
+
+  # Validates that either body or image_id is present (not empty body though)
+  defp validate_body_or_image(changeset) do
+    body = get_field(changeset, :body)
+    image_id = get_field(changeset, :image_id)
+
+    cond do
+      image_id != nil -> changeset
+      body && String.trim(body) != "" -> changeset
+      true -> add_error(changeset, :body, "cannot be empty if no image is attached")
+    end
   end
 end
