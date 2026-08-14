@@ -2,6 +2,7 @@ import type {
   ConversationRecord,
   InboxConversationSummary,
 } from '@/features/conversations/conversations.contracts'
+import { messagePreviewText } from '@/features/messaging/messagePreview'
 import type { ConversationSearchHit } from '@/features/search/search.contracts'
 import { formatMessageTime } from '@/shared/date/formatMessageTime'
 import { toChatMessage } from '@/shared/chat/toChatMessage'
@@ -93,7 +94,7 @@ export function inboxPreview(
 
   const prefix = message.senderId === currentUserId ? 'Voce: ' : ''
 
-  return `${prefix}${message.body}`
+  return `${prefix}${messagePreviewText(message.body, message.imageId)}`
 }
 
 export function unreadLabel(conversation: InboxConversationSummary): string | undefined {

@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/vue'
 import { flushPromises } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { ChatConversation } from '@/types/chat'
@@ -97,6 +98,34 @@ describe('ChatPanel', () => {
     render(ChatPanel, { props: defaultProps() })
 
     expect(screen.getByText('Enviar: CTRL + ENTER')).toBeTruthy()
+  })
+
+  it('renders the attachment of an image message alongside its caption', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response('bytes', { status: 200, headers: { 'Content-Type': 'image/png' } }),
+      ),
+    )
+
+    render(ChatPanel, {
+      props: {
+        ...defaultProps(),
+        authToken: 'jwt-token',
+        conversation: {
+          ...conversation,
+          messages: [
+            { id: 'message-1', side: 'out', text: 'olha isso', time: '19:13', imageId: 'image-1' },
+            { id: 'message-2', side: 'in', text: 'Sem imagem', time: '19:14' },
+          ],
+        },
+      },
+      global: { plugins: [createPinia()] },
+    })
+    await flushPromises()
+
+    expect(screen.getAllByAltText('Imagem da mensagem')).toHaveLength(1)
+    expect(screen.getByText('olha isso')).toBeTruthy()
   })
 
   it('reports truncated search progress and enables navigation for multiple results', () => {
@@ -222,6 +251,7 @@ describe('ChatPanel', () => {
 function defaultProps() {
   return {
     conversation,
+    authToken: null,
     canSendMessage: true,
     isSearching: false,
     isLoadingHistory: false,

@@ -6,6 +6,7 @@ import { toChatMessage } from '@/shared/chat/toChatMessage'
 import type { ChatConversation, ChatMessage } from '@/types/chat'
 
 import { listMessages } from './messaging.api'
+import { messagePreviewText } from './messagePreview'
 import type { ConversationUpdated, PersistedMessage } from './messaging.contracts'
 import {
   createEmptyConversationHistory,
@@ -267,10 +268,11 @@ export const useMessagingStore = defineStore('messaging', () => {
 
   function applyConversationUpdate(update: ConversationUpdated, currentUserId: string): void {
     const prefix = update.lastMessage.senderId === currentUserId ? 'Voce: ' : ''
+    const preview = messagePreviewText(update.lastMessage.preview, update.lastMessage.imageId)
 
     upsertState(update.conversationId, {
       messages: getMessages(update.conversationId),
-      preview: `${prefix}${update.lastMessage.preview}`,
+      preview: `${prefix}${preview}`,
       time: formatMessageTime(update.lastMessage.insertedAt),
       lastActivity: Date.parse(update.lastMessage.insertedAt),
     })
@@ -355,5 +357,7 @@ function isAbortError(error: unknown): boolean {
 }
 
 function previewFor(message: PersistedMessage, currentUserId: string): string {
-  return `${message.sender.id === currentUserId ? 'Voce: ' : ''}${message.body}`
+  const prefix = message.sender.id === currentUserId ? 'Voce: ' : ''
+
+  return `${prefix}${messagePreviewText(message.body, message.imageId)}`
 }

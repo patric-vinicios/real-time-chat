@@ -19,7 +19,8 @@
       ]"
     >
       <strong v-if="author" class="mb-1 block text-[13px] text-[#171717]">{{ author }}</strong>
-      <div>
+      <slot name="attachment" />
+      <div v-if="text">
         <template v-if="textSegments.length > 1">
           <template v-for="(segment, index) in textSegments" :key="`${index}-${segment.text}`">
             <mark v-if="segment.highlight" class="rounded bg-yellow-200 px-0.5 text-black">

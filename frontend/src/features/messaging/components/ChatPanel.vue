@@ -150,7 +150,15 @@
             :author="conversation.type === 'group' ? message.author : undefined"
             :is-highlighted="message.id === searchActiveMessageId"
             :highlight-ranges="message.id === searchActiveMessageId ? searchActiveMatchOffsets : []"
-          />
+          >
+            <template v-if="message.imageId" #attachment>
+              <MessageImageAttachment
+                :image-id="message.imageId"
+                :side="message.side"
+                :token="authToken"
+              />
+            </template>
+          </MessageBubble>
         </template>
       </div>
     </div>
@@ -188,11 +196,13 @@ import { ArrowLeft, ChevronDown, ChevronUp, Navigation, Search, UsersRound, X } 
 import { computed, nextTick, useTemplateRef, watch } from 'vue'
 
 import MessageBubble from '@/components/MessageBubble.vue'
+import MessageImageAttachment from './MessageImageAttachment.vue'
 import type { ChatConversation } from '@/types/chat'
 import type { ConversationSearchStatus, SearchMatchOffset } from '@/types/search'
 
 const props = defineProps<{
   conversation: ChatConversation | null
+  authToken: string | null
   canSendMessage: boolean
   isSearching: boolean
   isLoadingHistory: boolean

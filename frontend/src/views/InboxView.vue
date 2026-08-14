@@ -64,6 +64,7 @@
       <ChatPanel
         v-model:message-draft="messageDraft"
         v-model:search-term="searchTerm"
+        :auth-token="token"
         :can-send-message="canSendMessage"
         :can-load-older="selectedHistoryState.hasMore"
         :conversation="selectedConversation"
@@ -120,6 +121,7 @@ import { useCreateGroup } from '@/features/conversations/useCreateGroup'
 import { useGroupDetails } from '@/features/conversations/useGroupDetails'
 import { useInboxList } from '@/features/conversations/useInboxList'
 import ChatPanel from '@/features/messaging/components/ChatPanel.vue'
+import { useMessageImagesStore } from '@/features/messaging/messaging.images.store'
 import { useMessagesStore, useMessagingStore } from '@/features/messaging/messaging.store'
 import { useConversationHistory } from '@/features/messaging/useConversationHistory'
 import { useMessageComposer } from '@/features/messaging/useMessageComposer'
@@ -142,6 +144,7 @@ const contactsStore = useContactsStore()
 const conversationsStore = useConversationsStore()
 const messagingStore = useMessagingStore()
 const messagesStore = useMessagesStore()
+const messageImagesStore = useMessageImagesStore()
 const { token } = storeToRefs(authStore)
 const { user } = storeToRefs(authStore)
 const { contactGroups, contacts, isEmpty, isLoading, loadError, pendingRemovalIds } = storeToRefs(contactsStore)
@@ -267,6 +270,7 @@ watch(
       contactsStore.reset()
       conversationsStore.reset()
       messagesStore.reset()
+      messageImagesStore.reset()
       return
     }
 
@@ -342,6 +346,7 @@ function logout() {
   conversationsStore.reset()
   messagingStore.reset()
   messagesStore.reset()
+  messageImagesStore.reset()
   authStore.logout({ revoke: true })
   router.push('/')
 }
