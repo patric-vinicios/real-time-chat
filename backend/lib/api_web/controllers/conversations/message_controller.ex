@@ -44,11 +44,12 @@ defmodule ApiWeb.Conversations.MessageController do
   @doc "`POST /api/conversations/:id/messages/upload` — create a message with optional image attachment."
   @spec upload(Plug.Conn.t(), map()) :: Plug.Conn.t() | {:error, term()}
   def upload(conn, %{"id" => conversation_id}) do
-    with {:ok, message} <- Messages.create_message_with_image(
-      conn.assigns.current_user,
-      conversation_id,
-      conn.params
-    ) do
+    with {:ok, message} <-
+           Messages.create_message_with_image(
+             conn.assigns.current_user,
+             conversation_id,
+             conn.params
+           ) do
       conn
       |> put_status(:created)
       |> render(:create, message: message)

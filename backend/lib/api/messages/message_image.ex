@@ -11,7 +11,8 @@ defmodule Api.Messages.MessageImage do
   alias Api.Messages.Message
 
   @allowed_content_types ["image/jpeg", "image/png", "image/gif", "image/webp"]
-  @max_file_size 5 * 1024 * 1024  # 5MB
+  # 5MB
+  @max_file_size 5 * 1024 * 1024
 
   @type t :: %__MODULE__{
           id: Ecto.UUID.t() | nil,
@@ -58,7 +59,8 @@ defmodule Api.Messages.MessageImage do
       message: "must be one of: #{Enum.join(@allowed_content_types, ", ")}"
     )
     |> validate_number(:file_size, greater_than: 0)
-    |> validate_number(:file_size, less_than_or_equal_to: @max_file_size,
+    |> validate_number(:file_size,
+      less_than_or_equal_to: @max_file_size,
       message: "must be at most #{div(@max_file_size, 1024 * 1024)}MB"
     )
     |> foreign_key_constraint(:message_id)

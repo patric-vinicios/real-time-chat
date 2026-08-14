@@ -7,7 +7,8 @@ defmodule Api.Messages.UploadHandler do
   """
 
   @allowed_mimes ["image/jpeg", "image/png", "image/gif", "image/webp"]
-  @max_size 5 * 1024 * 1024  # 5MB
+  # 5MB
+  @max_size 5 * 1024 * 1024
   @upload_dir Path.expand("priv/uploads", Application.app_dir(:api))
 
   @type upload_result :: {:ok, map()} | {:error, atom(), String.t()}
@@ -55,7 +56,9 @@ defmodule Api.Messages.UploadHandler do
   """
   @spec validate_upload(map()) :: :ok | upload_result()
   def validate_upload(%{"path" => path, "content_type" => content_type}) do
-    with true <- content_type in @allowed_mimes or {:error, :invalid_format, "Image format not supported"},
+    with true <-
+           content_type in @allowed_mimes or
+             {:error, :invalid_format, "Image format not supported"},
          {:ok, stat} <- File.stat(path),
          true <- stat.size <= @max_size or {:error, :file_too_large, "Image exceeds 5MB limit"} do
       :ok
@@ -70,8 +73,11 @@ defmodule Api.Messages.UploadHandler do
 
   defp ensure_upload_dir do
     case File.mkdir_p(@upload_dir) do
-      :ok -> :ok
-      {:error, reason} -> {:error, :write_error, "Could not create upload directory: #{inspect(reason)}"}
+      :ok ->
+        :ok
+
+      {:error, reason} ->
+        {:error, :write_error, "Could not create upload directory: #{inspect(reason)}"}
     end
   end
 
@@ -86,7 +92,8 @@ defmodule Api.Messages.UploadHandler do
          original_filename: filename
        }}
     else
-      {:error, reason} -> {:error, :read_error, "Could not read file metadata: #{inspect(reason)}"}
+      {:error, reason} ->
+        {:error, :read_error, "Could not read file metadata: #{inspect(reason)}"}
     end
   end
 

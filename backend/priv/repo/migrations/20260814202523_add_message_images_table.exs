@@ -28,7 +28,10 @@ defmodule Api.Repo.Migrations.AddMessageImagesTable do
     # Create message_images table
     create table(:message_images, primary_key: false) do
       add :id, :binary_id, primary_key: true
-      add :message_id, references(:messages, on_delete: :delete_all, type: :binary_id), null: false
+
+      add :message_id, references(:messages, on_delete: :delete_all, type: :binary_id),
+        null: false
+
       add :filename, :string, null: false
       add :content_type, :string, null: false
       add :file_size, :integer, null: false
