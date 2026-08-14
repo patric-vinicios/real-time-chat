@@ -22,10 +22,11 @@ jobs:
 
     steps:
       - name: Checkout
+        # The whole history: comparing against the base needs a merge base, and
+        # two shallow clones never share one.
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Check whitespace
-        run: |
-          BASE_REF="${GITHUB_BASE_REF:-main}"
-          git fetch --no-tags --depth=1 origin "$BASE_REF:refs/remotes/origin/$BASE_REF"
-          git diff --check "origin/$BASE_REF...HEAD"
+        run: git diff --check "origin/${GITHUB_BASE_REF:-main}...HEAD"
