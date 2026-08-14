@@ -28,14 +28,14 @@ api-*.tar
 # Local environment variables (copy .env.example to .env).
 .env
 
-# Deployment secrets (copy .env.prod.example to .env.prod).
-.env.prod
-
 # Data directory bind-mounted by the postgres-dev Compose service.
 /postgres_data/
 
 
 # Dialyzer PLTs
 /priv/plts/
+
+# Images uploaded at runtime; user data, never source.
+/priv/uploads/
 
 .claude

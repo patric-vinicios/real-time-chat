@@ -43,3 +43,11 @@ config :phoenix, :plug_init_mode, :runtime
 # Sort query params output of verified routes for robust url comparisons
 config :phoenix,
   sort_verified_routes_query_params: true
+
+# Partitioned like the database, so parallel runs never read each other's files.
+config :api,
+  uploads_dir:
+    Path.join(
+      System.tmp_dir!(),
+      "api_test_uploads#{System.get_env("MIX_TEST_PARTITION")}"
+    )
