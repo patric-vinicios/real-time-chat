@@ -51,8 +51,10 @@ defmodule ApiWeb.Endpoint do
     event_prefix: [:phoenix, :endpoint],
     log: {__MODULE__, :log_level, []}
 
+  # Only the image upload endpoint takes a multipart body, and its cap sits just
+  # above the 5MB an image may weigh; everything else keeps the JSON limit.
   plug Plug.Parsers,
-    parsers: [:json],
+    parsers: [:json, {:multipart, length: 6_000_000}],
     pass: ["application/json"],
     length: 100_000,
     json_decoder: Phoenix.json_library()
